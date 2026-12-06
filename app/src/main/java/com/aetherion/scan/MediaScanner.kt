@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.os.Build
 import android.provider.MediaStore
+import android.provider.MediaStore.Files.FileColumns
 import com.aetherion.fileguard.core.Meta
 import com.aetherion.fileguard.core.Protection
 import com.aetherion.fileguard.data.FileCategory
@@ -22,25 +23,24 @@ class MediaScanner(private val ctx: Context) {
     suspend fun scan(scanId: Long, onBatch: suspend (List<FileEntity>) -> Unit) =
         withContext(Dispatchers.IO) {
             val filesUri = MediaStore.Files.getContentUri("external")
-            val cols = MediaStore.Files.FileColumns
             val proj = arrayListOf(
-                cols._ID, cols.DISPLAY_NAME, cols.SIZE, cols.MIME_TYPE, cols.DATE_ADDED,
-                cols.DATE_MODIFIED, cols.MEDIA_TYPE, cols.DATA
+                FileColumns._ID, FileColumns.DISPLAY_NAME, FileColumns.SIZE, FileColumns.MIME_TYPE, FileColumns.DATE_ADDED,
+                FileColumns.DATE_MODIFIED, FileColumns.MEDIA_TYPE, FileColumns.DATA
             )
-            if (Build.VERSION.SDK_INT >= 29) proj.add(cols.RELATIVE_PATH)
-            val sel = "${cols.MEDIA_TYPE} != ${cols.MEDIA_TYPE_NONE} OR ${cols.MIME_TYPE} IS NOT NULL"
+            if (Build.VERSION.SDK_INT >= 29) proj.add(FileColumns.RELATIVE_PATH)
+            val sel = "${FileColumns.MEDIA_TYPE} != ${FileColumns.MEDIA_TYPE_NONE} OR ${FileColumns.MIME_TYPE} IS NOT NULL"
 
             val buf = ArrayList<FileEntity>(BATCH)
-            ctx.contentResolver.query(filesUri, proj.toTypedArray(), sel, null, "${cols._ID} ASC")?.use { c ->
-                val iId = c.getColumnIndexOrThrow(cols._ID)
-                val iName = c.getColumnIndexOrThrow(cols.DISPLAY_NAME)
-                val iSize = c.getColumnIndexOrThrow(cols.SIZE)
-                val iMime = c.getColumnIndexOrThrow(cols.MIME_TYPE)
-                val iAdded = c.getColumnIndexOrThrow(cols.DATE_ADDED)
-                val iMod = c.getColumnIndexOrThrow(cols.DATE_MODIFIED)
-                val iType = c.getColumnIndexOrThrow(cols.MEDIA_TYPE)
-                val iData = c.getColumnIndex(cols.DATA)
-                val iRel = if (Build.VERSION.SDK_INT >= 29) c.getColumnIndex(cols.RELATIVE_PATH) else -1
+            ctx.contentResolver.query(filesUri, proj.toTypedArray(), sel, null, "${FileColumns._ID} ASC")?.use { c ->
+                val iId = c.getColumnIndexOrThrow(FileColumns._ID)
+                val iName = c.getColumnIndexOrThrow(FileColumns.DISPLAY_NAME)
+                val iSize = c.getColumnIndexOrThrow(FileColumns.SIZE)
+                val iMime = c.getColumnIndexOrThrow(FileColumns.MIME_TYPE)
+                val iAdded = c.getColumnIndexOrThrow(FileColumns.DATE_ADDED)
+                val iMod = c.getColumnIndexOrThrow(FileColumns.DATE_MODIFIED)
+                val iType = c.getColumnIndexOrThrow(FileColumns.MEDIA_TYPE)
+                val iData = c.getColumnIndex(FileColumns.DATA)
+                val iRel = if (Build.VERSION.SDK_INT >= 29) c.getColumnIndex(FileColumns.RELATIVE_PATH) else -1
 
                 while (c.moveToNext()) {
                     ensureActive()
@@ -55,15 +55,15 @@ class MediaScanner(private val ctx: Context) {
 
                     val ext = name.substringAfterLast('.', "").lowercase()
                     val cat = when (mediaType) {
-                        cols.MEDIA_TYPE_IMAGE -> FileCategory.IMAGES
-                        cols.MEDIA_TYPE_VIDEO -> FileCategory.VIDEOS
-                        cols.MEDIA_TYPE_AUDIO -> FileCategory.AUDIO
+                        FileColumns.MEDIA_TYPE_IMAGE -> FileCategory.IMAGES
+                        FileColumns.MEDIA_TYPE_VIDEO -> FileCategory.VIDEOS
+                        FileColumns.MEDIA_TYPE_AUDIO -> FileCategory.AUDIO
                         else -> FileCategory.of(ext, mime)
                     }
                     val base = when (mediaType) {
-                        cols.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri("external")
-                        cols.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri("external")
-                        cols.MEDIA_TYPE_AUDIO -> MediaStore.Audio.Media.getContentUri("external")
+                        FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri("external")
+                        FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri("external")
+                        FileColumns.MEDIA_TYPE_AUDIO -> MediaStore.Audio.Media.getContentUri("external")
                         else -> filesUri
                     }
                     buf.add(
