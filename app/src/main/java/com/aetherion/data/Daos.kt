@@ -67,10 +67,11 @@ interface FileDao {
     // ---- kandidat Smart Clean (tidak memuat seluruh file) ----
     @Query(
         "SELECT * FROM files WHERE size = 0 OR size >= :large OR LOWER(ext) IN (:tempExt) " +
+            "OR LOWER(ext) IN (:kindExt) " +
             "OR name LIKE '%~' OR (location LIKE '%download%' AND modified < :oldBefore) " +
             "OR uri IN (SELECT uri FROM duplicates)"
     )
-    suspend fun candidates(large: Long, tempExt: List<String>, oldBefore: Long): List<FileEntity>
+    suspend fun candidates(large: Long, tempExt: List<String>, oldBefore: Long, kindExt: List<String>): List<FileEntity>
 
     // ---- paging (lazy loading) ----
     @Query(
