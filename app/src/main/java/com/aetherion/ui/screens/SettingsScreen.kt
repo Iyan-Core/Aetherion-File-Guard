@@ -144,6 +144,9 @@ fun SettingsScreen(vm: AppViewModel) {
 
         SoftCard {
             SectionTitle("Izin & alasannya")
+            Button(onClick = { Perms.openAllFilesSettings(ctx) }, Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("Akses Semua File (ZIP, TXT, dokumen)")
+            }
             Perms.explanations.forEach { (t, d) ->
                 Text(t, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 Text(d, fontSize = 12.sp)
