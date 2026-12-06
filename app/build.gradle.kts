@@ -21,6 +21,20 @@ android {
         versionName = "1.0.0"
     }
 
+    // Keystore tetap (opsional): disuplai oleh GitHub Secrets lewat variabel lingkungan.
+    // Tanpa itu, build memakai debug keystore sehingga tetap bisa dibangun tanpa secret.
+    val releaseKeystore = System.getenv("KEYSTORE_PATH")?.takeIf { File(it).isFile }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = File(releaseKeystore)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -32,7 +46,11 @@ android {
             // APK release harus bisa langsung dipasang tanpa secret eksternal:
             // ditandatangani dengan debug keystore yang dibuat otomatis oleh AGP.
             // Untuk rilis Play Store, ganti dengan keystore milik Iyan-Core.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeystore != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
