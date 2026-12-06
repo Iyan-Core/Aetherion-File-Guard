@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,7 @@ fun SoftCard(
     val container = if (accent != null) {
         accent.copy(alpha = if (dark) 0.18f else 0.12f).compositeOver(cs.surface)
     } else {
-        cs.surface.copy(alpha = if (dark) 0.92f else 0.88f)
+        lerp(cs.surface, cs.primaryContainer, if (dark) 0.22f else 0.20f)
     }
     Card(
         modifier = modifier.fillMaxWidth(),
