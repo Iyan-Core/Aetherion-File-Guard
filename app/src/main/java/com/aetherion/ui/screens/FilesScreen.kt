@@ -43,7 +43,10 @@ import com.aetherion.fileguard.core.Protection
 import com.aetherion.fileguard.core.ProtectionConfig
 import com.aetherion.fileguard.data.FileFilter
 import com.aetherion.fileguard.data.FileRow
+import androidx.compose.ui.platform.LocalContext
 import com.aetherion.fileguard.ui.AppViewModel
+import com.aetherion.fileguard.ui.FileThumb
+import com.aetherion.fileguard.ui.openFile
 import com.aetherion.fileguard.ui.LabeledLine
 import com.aetherion.fileguard.ui.Pill
 import com.aetherion.fileguard.ui.SoftCard
@@ -60,6 +63,7 @@ fun FilesScreen(vm: AppViewModel) {
     val cfg = remember(settings) { settings.protection() }
     var detail by remember { mutableStateOf<FileRow?>(null) }
     var search by remember { mutableStateOf(q.search) }
+    val ctx = LocalContext.current
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,6 +107,7 @@ fun FilesScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { detail = null },
             confirmButton = { TextButton(onClick = { detail = null }) { Text("Tutup") } },
+            dismissButton = { TextButton(onClick = { openFile(ctx, f) }) { Text("Buka / Preview") } },
             title = { Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column {
@@ -133,10 +138,12 @@ private fun statusOf(row: FileRow, cfg: ProtectionConfig): Pair<String, androidx
 @Composable
 fun FileRowCard(row: FileRow, cfg: ProtectionConfig, onClick: () -> Unit, onProtect: () -> Unit, onDelete: () -> Unit) {
     val f = row.file
+    val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val (status, color) = remember(row, cfg) { statusOf(row, cfg) }
     SoftCard(Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.Top) {
+            FileThumb(f, modifier = Modifier.padding(end = 10.dp), onClick = { openFile(ctx, f) })
             Column(Modifier.weight(1f)) {
                 Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -148,6 +155,10 @@ fun FileRowCard(row: FileRow, cfg: ProtectionConfig, onClick: () -> Unit, onProt
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Tindakan") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Buka / Preview") },
+                        onClick = { menu = false; openFile(ctx, f) }
+                    )
                     DropdownMenuItem(
                         text = { Text(if (f.uri in cfg.files) "Lepas perlindungan" else "Lindungi file ini") },
                         onClick = { menu = false; onProtect() }
