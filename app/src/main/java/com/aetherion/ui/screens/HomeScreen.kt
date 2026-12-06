@@ -54,7 +54,13 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
     val scan by vm.scanState.collectAsState()
     val history by vm.history.collectAsState()
     var hasPerm by remember { mutableStateOf(Perms.hasAll(ctx)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasPerm = Perms.hasAll(ctx) }
+    var allFiles by remember { mutableStateOf(Perms.hasAllFiles()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasPerm = Perms.hasAll(ctx)
+        val now = Perms.hasAllFiles()
+        if (now && !allFiles) vm.refreshNow()
+        allFiles = now
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasPerm = Perms.hasAll(ctx)
         vm.onPermissionResult()
@@ -83,6 +89,21 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
                 }
                 Button(onClick = { launcher.launch(Perms.required()) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     Text("Berikan Izin Media")
+                }
+            }
+        }
+
+        if (hasPerm && !allFiles) {
+            SoftCard {
+                SectionTitle("File ZIP, TXT, dan dokumen belum terbaca")
+                Text(
+                    "Android menyembunyikan file non-media milik aplikasi lain. Aktifkan Akses Semua File agar ZIP/RAR, TXT, dokumen, dan APK ikut terdaftar. " +
+                        "Izin ini hanya dipakai untuk membaca daftar file dan menghapus file yang Anda setujui. Alternatif: pilih folder di Settings.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                Button(onClick = { Perms.openAllFilesSettings(ctx) }, Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Text("Aktifkan Akses Semua File")
                 }
             }
         }
