@@ -34,7 +34,10 @@ import com.aetherion.fileguard.core.Format
 import com.aetherion.fileguard.core.Recommendation
 import com.aetherion.fileguard.data.Risk
 import com.aetherion.fileguard.data.TrashEntity
+import androidx.compose.ui.platform.LocalContext
 import com.aetherion.fileguard.ui.AppViewModel
+import com.aetherion.fileguard.ui.FileThumb
+import com.aetherion.fileguard.ui.openFile
 import com.aetherion.fileguard.ui.RiskChip
 import com.aetherion.fileguard.ui.SoftCard
 import com.aetherion.fileguard.ui.StatTile
@@ -124,9 +127,11 @@ private fun DraftItem(
     onToggle: () -> Unit, onKeep: () -> Unit, onRemove: () -> Unit
 ) {
     val f = r.file
+    val ctx = LocalContext.current
     SoftCard {
         Row(verticalAlignment = Alignment.Top) {
             Checkbox(checked = checked, onCheckedChange = { onToggle() }, enabled = r.risk != Risk.PROTECTED)
+            FileThumb(f, modifier = Modifier.padding(end = 10.dp), onClick = { openFile(ctx, f) })
             Column(Modifier.weight(1f)) {
                 Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${Format.bytes(f.size)}  |  ${r.categoryLabel}", fontSize = 12.sp, color = Cyan)
@@ -138,6 +143,10 @@ private fun DraftItem(
         Text("Alasan: ${r.reason}", fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Text("Status: $status", fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { openFile(ctx, f) }) { Text("Preview") }
+            r.keeper?.let { k -> TextButton(onClick = { openFile(ctx, k) }) { Text("Buka File Utama") } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (r.risk != Risk.PROTECTED) TextButton(onClick = onKeep) { Text("Keep File") }
             TextButton(onClick = onRemove) { Text("Remove From Draft") }
         }
