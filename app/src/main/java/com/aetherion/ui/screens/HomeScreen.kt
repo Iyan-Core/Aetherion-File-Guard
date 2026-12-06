@@ -117,7 +117,7 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
             )
             LinearProgressIndicator(
                 progress = { usedFrac }, modifier = Modifier.fillMaxWidth(), color = Cyan,
-                trackColor = Color(0xFFE3EAF0)
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Total", Format.bytes(st.total), Modifier.weight(1f))
