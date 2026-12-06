@@ -3,6 +3,7 @@ package com.aetherion.fileguard.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,25 +27,40 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aetherion.fileguard.core.Format
 import com.aetherion.fileguard.data.Risk
-import com.aetherion.fileguard.ui.theme.RiskProtected
-import com.aetherion.fileguard.ui.theme.RiskReview
-import com.aetherion.fileguard.ui.theme.RiskSafe
 
+/**
+ * Kartu bergaya lembut. Bila [accent] diberikan, border 2dp dan latar kartu diberi warna aksen tersebut
+ * (dipakai untuk membedakan SAFE / REVIEW / PROTECTED).
+ */
 @Composable
-fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SoftCard(
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    padding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    val container = if (accent != null) {
+        accent.copy(alpha = if (dark) 0.18f else 0.12f).compositeOver(cs.surface)
+    } else {
+        cs.surface.copy(alpha = if (dark) 0.92f else 0.88f)
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = container),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, Color(0xFFE3EAF0))
+        border = BorderStroke(if (accent != null) 2.dp else 1.dp, accent ?: cs.outline.copy(alpha = 0.45f))
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(padding), content = content)
     }
 }
 
@@ -55,15 +71,20 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = color.copy(alpha = 0.14f)) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = color.copy(alpha = 0.16f)) {
         Text(text, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-fun riskColor(r: Risk): Color = when (r) {
-    Risk.SAFE -> RiskSafe
-    Risk.REVIEW -> RiskReview
-    Risk.PROTECTED -> RiskProtected
+/** Warna risiko: hijau = SAFE, kuning = REVIEW, biru = PROTECTED (terang/gelap menyesuaikan tema). */
+@Composable
+fun riskColor(r: Risk): Color {
+    val dark = isSystemInDarkTheme()
+    return when (r) {
+        Risk.SAFE -> if (dark) Color(0xFF4ADE9A) else Color(0xFF12A064)
+        Risk.REVIEW -> if (dark) Color(0xFFFFC04D) else Color(0xFFE08A00)
+        Risk.PROTECTED -> if (dark) Color(0xFF8FB4FF) else Color(0xFF3F67C4)
+    }
 }
 
 @Composable
@@ -71,10 +92,14 @@ fun RiskChip(r: Risk) = Pill(r.name, riskColor(r))
 
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = Color(0xFFF1F7FB)) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    ) {
         Column(Modifier.padding(12.dp)) {
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -90,9 +115,10 @@ fun LabeledLine(label: String, value: String) {
 /** Bar bertumpuk: segmen proporsional terhadap total kapasitas. */
 @Composable
 fun StackedBar(segments: List<Pair<Float, Color>>, modifier: Modifier = Modifier) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
     Canvas(modifier.fillMaxWidth().height(16.dp)) {
         val r = CornerRadius(size.height / 2)
-        drawRoundRect(Color(0xFFE3EAF0), Offset.Zero, size, r)
+        drawRoundRect(track, Offset.Zero, size, r)
         var x = 0f
         for ((frac, color) in segments) {
             val w = (size.width * frac.coerceIn(0f, 1f))
