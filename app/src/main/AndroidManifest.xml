@@ -14,6 +14,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Opsional (diberikan manual oleh pengguna): agar ZIP/TXT/dokumen/APK milik app lain terdaftar -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <!-- Opsional (diberikan manual oleh pengguna di Pengaturan): menampilkan ukuran app/data/cache -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
