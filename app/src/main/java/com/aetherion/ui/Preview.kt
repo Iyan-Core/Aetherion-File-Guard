@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,14 +77,14 @@ fun FileThumb(
     var box = modifier
         .size(size)
         .clip(RoundedCornerShape(12.dp))
-        .background(Color(0xFFE6F6FD))
+        .background(MaterialTheme.colorScheme.primaryContainer)
     if (onClick != null) box = box.clickable(onClick = onClick)
     Box(box, contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) {
             Image(b, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
-            Text(f.ext.uppercase().take(4).ifEmpty { "FILE" }, fontSize = 11.sp, color = Color(0xFF5B6874))
+            Text(f.ext.uppercase().take(4).ifEmpty { "FILE" }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }
