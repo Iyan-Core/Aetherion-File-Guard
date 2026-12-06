@@ -103,7 +103,10 @@ fun AppsScreen(vm: AppViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadApps() }
 
     val q = search.trim()
-    val shown = if (q.isEmpty()) apps else apps.filter {
+    // Bila ukuran terbaca, aplikasi dengan cache 0 tidak ditampilkan (otomatis hilang setelah dibersihkan).
+    val base = if (usage) apps.filter { it.cacheBytes != 0L } else apps
+    val hiddenZero = apps.size - base.size
+    val shown = if (q.isEmpty()) base else base.filter {
         it.label.contains(q, ignoreCase = true) || it.pkg.contains(q, ignoreCase = true)
     }
     val totalCache = apps.sumOf { it.cacheBytes ?: 0L }
@@ -143,7 +146,7 @@ fun AppsScreen(vm: AppViewModel) {
             SoftCard(Modifier.padding(top = 6.dp), accent = if (dark) Color(0xFFFFC04D) else Color(0xFFE08A00), padding = 10.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Ukuran app/data/cache app lain butuh Akses Penggunaan (diberikan manual).",
+                        "Akses Penggunaan belum aktif, jadi ukuran App/Data/Cache tidak terbaca. Ketuk Izinkan, pilih Aetherion FileGuard Pro, lalu aktifkan.",
                         fontSize = 11.sp, modifier = Modifier.weight(1f)
                     )
                     OutlinedButton(
@@ -200,7 +203,7 @@ fun AppsScreen(vm: AppViewModel) {
         }
 
         Text(
-            "${shown.size} aplikasi  |  Total cache terbaca: ${Format.bytes(totalCache)}",
+            "${shown.size} aplikasi  |  Total cache: ${Format.bytes(totalCache)}" + if (hiddenZero > 0) "  |  $hiddenZero disembunyikan (cache 0)" else "",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
         )
@@ -217,30 +220,31 @@ fun AppsScreen(vm: AppViewModel) {
         ) {
             items(shown, key = { it.pkg }) { a ->
                 val accent = cacheAccent(a.cacheBytes, dark)
-                val na = "Tidak tersedia"
+                val na = "\u2014"
                 SoftCard(accent = accent, padding = 10.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(a.pkg, 38.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                             Text(a.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(a.pkg, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "App ${a.appBytes?.let { Format.bytes(it) } ?: na}  |  Data ${a.dataBytes?.let { Format.bytes(it) } ?: na}",
-                                fontSize = 11.sp
-                            )
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                "Cache ${a.cacheBytes?.let { Format.bytes(it) } ?: na}",
-                                fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                color = accent ?: MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = { openManage(a) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.padding(top = 4.dp).height(30.dp)
-                            ) { Text("Manage Cache", fontSize = 11.sp) }
-                        }
+                        Button(
+                            onClick = { openManage(a) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) { Text("Manage Cache", fontSize = 11.sp) }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("App: ${a.appBytes?.let { Format.bytes(it) } ?: na}", fontSize = 11.sp)
+                        Text("Data: ${a.dataBytes?.let { Format.bytes(it) } ?: na}", fontSize = 11.sp)
+                        Text(
+                            "Cache: ${a.cacheBytes?.let { Format.bytes(it) } ?: na}",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = accent ?: MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
