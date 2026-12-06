@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aetherion.fileguard.core.Format
+import com.aetherion.fileguard.core.Temp
+import androidx.compose.material3.OutlinedTextField
 import com.aetherion.fileguard.core.Recommendation
 import com.aetherion.fileguard.data.Risk
 import com.aetherion.fileguard.data.TrashEntity
@@ -64,6 +66,10 @@ private fun DraftTab(vm: AppViewModel) {
     val approved by vm.approved.collectAsState()
     val filter by vm.draftFilter.collectAsState()
     val scan by vm.scanState.collectAsState()
+    val kind by vm.draftKind.collectAsState()
+    val search by vm.draftSearch.collectAsState()
+    val zipCount = all.count { it.file.ext.lowercase() in Temp.ARCHIVE_EXT }
+    val txtCount = all.count { it.file.ext.lowercase() in Temp.TEXT_EXT }
 
     val chosen = all.filter { it.file.uri in selected || it.file.uri in approved }
     val approvedRecs = all.filter { it.file.uri in approved }
@@ -88,10 +94,37 @@ private fun DraftTab(vm: AppViewModel) {
                 Text("Delete Approved", fontSize = 12.sp)
             }
         }
+        OutlinedTextField(
+            value = search,
+            onValueChange = vm::setDraftSearch,
+            singleLine = true,
+            label = { Text("Cari nama file di draft") },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        )
         LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(selected = filter == null, onClick = { vm.setDraftFilter(null) }, label = { Text("Semua") }) }
+            item {
+                FilterChip(
+                    selected = filter == null && kind == null,
+                    onClick = { vm.setDraftFilter(null); vm.setDraftKind(null) },
+                    label = { Text("Semua") }
+                )
+            }
             items(Risk.entries) { r ->
-                FilterChip(selected = filter == r, onClick = { vm.setDraftFilter(r) }, label = { Text(r.name) })
+                FilterChip(selected = filter == r, onClick = { vm.setDraftFilter(if (filter == r) null else r) }, label = { Text(r.name) })
+            }
+            item {
+                FilterChip(
+                    selected = kind == "ZIP",
+                    onClick = { vm.setDraftKind(if (kind == "ZIP") null else "ZIP") },
+                    label = { Text("ZIP/Arsip ($zipCount)") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = kind == "TXT",
+                    onClick = { vm.setDraftKind(if (kind == "TXT") null else "TXT") },
+                    label = { Text("TXT ($txtCount)") }
+                )
             }
         }
         if (visible.isEmpty()) {
