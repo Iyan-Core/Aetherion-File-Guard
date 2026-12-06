@@ -6,6 +6,8 @@ import com.aetherion.fileguard.data.Risk
 
 object Temp {
     val EXT = setOf("tmp", "temp", "crdownload", "part", "partial", "download", "cache")
+    val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz")
+    val TEXT_EXT = setOf("txt")
 }
 
 const val DAY_MS = 24L * 60 * 60 * 1000
@@ -57,6 +59,13 @@ object CleanupAdvisor {
             }
         }
         if (f.size == 0L) return rec(f, Risk.REVIEW, "File kosong (0 byte)")
+
+        if (ext in Temp.ARCHIVE_EXT) {
+            return rec(f, Risk.REVIEW, "Arsip .$ext - gunakan Preview untuk memeriksa sebelum menghapus")
+        }
+        if (ext in Temp.TEXT_EXT) {
+            return rec(f, Risk.REVIEW, "File teks .$ext - gunakan Preview untuk memeriksa isinya sebelum menghapus")
+        }
 
         val inDownloads = f.location.lowercase().contains("download")
         if (f.category == FileCategory.DOCUMENTS.name && !inDownloads) {
