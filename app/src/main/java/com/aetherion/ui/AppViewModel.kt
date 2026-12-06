@@ -135,7 +135,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun buildDraft(s: Settings): List<Recommendation> {
         val now = System.currentTimeMillis()
         val cfg = AdvisorConfig(s.protection(), s.largeMb * 1024L * 1024L, s.oldDays * DAY_MS, now)
-        val cands = dao.candidates(cfg.largeBytes, Temp.EXT.toList(), now - cfg.oldDownloadMs)
+        val cands = dao.candidates(
+            cfg.largeBytes, Temp.EXT.toList(), now - cfg.oldDownloadMs,
+            (Temp.ARCHIVE_EXT + Temp.TEXT_EXT).toList()
+        )
         val dups = c.db.duplicates().all().associateBy { it.uri }
         val keeperByGroup = dups.values.filter { it.isKeeper }.associate { it.groupKey to it.uri }
         val keeperFiles = dao.keeperFiles().associateBy { it.uri }
@@ -146,10 +149,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.sortedWith(compareBy<Recommendation> { it.risk.ordinal }.thenByDescending { it.file.size })
     }
 
+    /** Filter jenis: "ZIP" (arsip) atau "TXT" (file teks); null = semua. */
+    val draftKind = MutableStateFlow<String?>(null)
+    val draftSearch = MutableStateFlow("")
+
+    private fun kindMatches(kind: String?, ext: String): Boolean = when (kind) {
+        "ZIP" -> ext.lowercase() in Temp.ARCHIVE_EXT
+        "TXT" -> ext.lowercase() in Temp.TEXT_EXT
+        else -> true
+    }
+
     val visibleDraft: StateFlow<List<Recommendation>> =
-        combine(draft, hidden, draftFilter) { d, h, f ->
-            d.filter { it.file.uri !in h && (f == null || it.risk == f) }
+        combine(draft, hidden, draftFilter, draftKind, draftSearch) { d, h, f, k, q ->
+            d.filter {
+                it.file.uri !in h && (f == null || it.risk == f) && kindMatches(k, it.file.ext) &&
+                    (q.isBlank() || it.file.name.contains(q.trim(), ignoreCase = true))
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setDraftKind(k: String?) { draftKind.value = k }
+    fun setDraftSearch(q: String) { draftSearch.value = q }
 
     fun toggleSelect(r: Recommendation) {
         if (r.risk == Risk.PROTECTED) return
