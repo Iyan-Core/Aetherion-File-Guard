@@ -21,7 +21,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -57,6 +60,18 @@ import com.aetherion.fileguard.ui.theme.RiskSafe
 
 @Composable
 fun FilesScreen(vm: AppViewModel) {
+    var mode by remember { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = mode, containerColor = Color.Transparent) {
+            Tab(selected = mode == 0, onClick = { mode = 0 }, text = { Text("Terindeks") })
+            Tab(selected = mode == 1, onClick = { mode = 1 }, text = { Text("Jelajah (Explorer)") })
+        }
+        if (mode == 0) IndexedFilesScreen(vm) else ExplorerScreen()
+    }
+}
+
+@Composable
+fun IndexedFilesScreen(vm: AppViewModel) {
     val q by vm.filesQuery.collectAsState()
     val items = vm.pagedFiles.collectAsLazyPagingItems()
     val settings by vm.settings.collectAsState()
