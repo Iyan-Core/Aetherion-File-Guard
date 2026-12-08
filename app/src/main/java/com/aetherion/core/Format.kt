@@ -17,6 +17,10 @@ object Format {
         return String.format(Locale.US, "%.2f %s", v, units[i])
     }
 
+    fun day(ms: Long?): String =
+        if (ms == null || ms <= 0) "Tidak tersedia"
+        else SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(Date(ms))
+
     /** Timestamp nyata dari metadata; null/0 -> "Tidak tersedia". */
     fun time(ms: Long?): String =
         if (ms == null || ms <= 0) "Tidak tersedia"
