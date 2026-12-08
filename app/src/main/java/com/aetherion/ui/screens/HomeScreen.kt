@@ -32,6 +32,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.aetherion.fileguard.core.Format
 import com.aetherion.fileguard.core.Perms
 import com.aetherion.fileguard.ui.AppViewModel
+import com.aetherion.fileguard.ui.FileThumb
+import com.aetherion.fileguard.ui.openFile
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.style.TextOverflow
 import com.aetherion.fileguard.ui.LabeledLine
 import com.aetherion.fileguard.ui.LegendRow
 import com.aetherion.fileguard.ui.SectionTitle
@@ -53,6 +58,7 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
     val st by vm.storage.collectAsState()
     val scan by vm.scanState.collectAsState()
     val history by vm.history.collectAsState()
+    val recent by vm.recentFiles.collectAsState()
     var hasPerm by remember { mutableStateOf(Perms.hasAll(ctx)) }
     var allFiles by remember { mutableStateOf(Perms.hasAllFiles()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -155,6 +161,32 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
                 StatTile("Item SAFE", "${st.safeCount}", Modifier.weight(1f))
             }
             Button(onClick = onOpenClean, Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Buka Smart Clean") }
+        }
+
+        SoftCard {
+            SectionTitle("Aktivitas file terbaru")
+            if (recent.isEmpty()) {
+                Text(
+                    "Belum ada file terindeks. Jalankan pemindaian atau buka tab Files > Jelajah > File Baru.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            recent.forEach { f ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp).clickable { openFile(ctx, f) },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    FileThumb(f, size = 40.dp)
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                        Text(f.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            Format.bytes(f.size) + "  |  " + (f.modified?.let { Format.time(it) } ?: "-"),
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                        )
+                    }
+                }
+            }
         }
 
         SoftCard {
