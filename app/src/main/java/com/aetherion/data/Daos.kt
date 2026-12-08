@@ -54,6 +54,16 @@ interface FileDao {
     )
     fun dupStats(): Flow<DupStat>
 
+    // ---- aktivitas terbaru & kategori (untuk Home dan Explorer) ----
+    @Query("SELECT * FROM files ORDER BY COALESCE(modified, created, 0) DESC LIMIT :n")
+    fun recent(n: Int): Flow<List<FileEntity>>
+
+    @Query("SELECT * FROM files WHERE category = :cat ORDER BY COALESCE(modified, 0) DESC LIMIT :n")
+    fun byCategory(cat: String, n: Int): Flow<List<FileEntity>>
+
+    @Query("SELECT * FROM files WHERE location LIKE '%download%' ORDER BY COALESCE(modified, 0) DESC LIMIT :n")
+    fun inDownloads(n: Int): Flow<List<FileEntity>>
+
     // ---- duplikat ----
     @Query("SELECT size FROM files WHERE size > 0 GROUP BY size HAVING COUNT(*) > 1")
     suspend fun sizesWithDuplicates(): List<Long>
