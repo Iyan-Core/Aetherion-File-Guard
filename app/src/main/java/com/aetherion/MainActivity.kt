@@ -19,7 +19,10 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import com.aetherion.fileguard.ui.theme.appBackground
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -39,7 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.compose.NavHost
@@ -108,10 +113,11 @@ private fun Root(vm: AppViewModel) {
     }
 
     Scaffold(
-        containerColor = MaterialTheme_bg,
+        modifier = Modifier.background(appBackground()),
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 DESTS.forEach { d ->
                     NavigationBarItem(
                         selected = current == d.route,
@@ -123,8 +129,12 @@ private fun Root(vm: AppViewModel) {
                             }
                         },
                         icon = { Icon(d.icon, contentDescription = d.label) },
-                        label = { Text(d.label) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFD9F3FB), selectedIconColor = Cyan, selectedTextColor = Cyan)
+                        label = { Text(d.label, fontSize = 11.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary
+                        )
                     )
                 }
             }
@@ -199,4 +209,3 @@ private fun Root(vm: AppViewModel) {
     }
 }
 
-private val MaterialTheme_bg = Color(0xFFF7FAFC)
