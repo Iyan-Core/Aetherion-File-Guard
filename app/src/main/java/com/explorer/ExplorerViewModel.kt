@@ -18,13 +18,28 @@ import java.io.File
 import java.util.UUID
 
 data class Clip(val paths: List<String>, val move: Boolean)
-data class FsInfo(val name: String, val path: String, val isDir: Boolean, val bytes: Long, val files: Int, val modified: Long)
+data class FsInfo(
+    val name: String, val path: String, val isDir: Boolean, val bytes: Long, val files: Int, val modified: Long,
+    val parent: String = "", val type: String = "", val folders: Int = 0,
+    val canRead: Boolean = true, val canWrite: Boolean = true, val hidden: Boolean = false
+)
+
+enum class Section(val label: String) {
+    RECENT("File Baru"), IMAGES("Gambar"), VIDEOS("Video"), AUDIO("Audio"),
+    DOCS("Dokumen"), DOWNLOADS("Unduhan"), ARCHIVES("ZIP/RAR"), APK("APK")
+}
 data class FsDeletePlan(val files: List<File>, val blocked: List<String>, val bytes: Long, val count: Int, val hasDirs: Boolean)
 
 class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as FileGuardApp).container
     private val ctx: Context get() = getApplication()
 
+    val volumes = MutableStateFlow<List<Vol>>(emptyList())
+    val volRoot = MutableStateFlow(Fs.root())
+    val home = MutableStateFlow(true)
+    val section = MutableStateFlow<Section?>(null)
+    val sectionFiles = MutableStateFlow<List<FsItem>>(emptyList())
+    val gridView = MutableStateFlow(false)
     val dir = MutableStateFlow(Fs.root())
     val items = MutableStateFlow<List<FsItem>>(emptyList())
     val loading = MutableStateFlow(false)
@@ -58,10 +73,93 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun up(): Boolean {
         val parent = dir.value.parentFile
-        if (dir.value.absolutePath == Fs.root().absolutePath || parent == null) return false
+        if (dir.value.absolutePath == volRoot.value.absolutePath || parent == null) return false
         openDir(parent)
         return true
     }
+
+    // ------------------------------------------------------------ beranda / penyimpanan / bagian
+    fun loadVolumes() {
+        viewModelScope.launch {
+            volumes.value = withContext(Dispatchers.IO) { Fs.volumes(ctx) }
+        }
+    }
+
+    fun goHome() {
+        home.value = true
+        section.value = null
+        selected.value = emptySet()
+        query.value = ""
+        loadVolumes()
+    }
+
+    fun openVolume(v: Vol) {
+        volRoot.value = v.root
+        home.value = false
+        section.value = null
+        openDir(v.root)
+    }
+
+    fun toggleGrid() { gridView.value = !gridView.value }
+
+    fun openSection(sec: Section) {
+        home.value = false
+        section.value = sec
+        selected.value = emptySet()
+        query.value = ""
+        viewModelScope.launch {
+            loading.value = true
+            sectionFiles.value = withContext(Dispatchers.IO) { collect(sec) }
+            loading.value = false
+        }
+    }
+
+    /** Dari daftar bagian: buka folder tempat file berada. */
+    fun openFolderOf(f: File) {
+        val parent = f.parentFile ?: return
+        val v = volumes.value.firstOrNull { Fs.isInside(parent, it.root) }
+        if (v != null) volRoot.value = v.root
+        section.value = null
+        home.value = false
+        openDir(parent)
+    }
+
+    private fun collect(sec: Section): List<FsItem> {
+        val out = ArrayList<FsItem>()
+        val vols = Fs.volumes(ctx)
+        val hiddenOk = showHidden.value
+        for (v in vols) {
+            val base = v.root
+            base.walkTopDown()
+                .onEnter { d ->
+                    !(d.parentFile == base && d.name == "Android") && (hiddenOk || d == base || !d.name.startsWith("."))
+                }
+                .forEach { f ->
+                    if (!f.isFile) return@forEach
+                    if (!hiddenOk && f.name.startsWith(".")) return@forEach
+                    val cat = FileCategory.of(f.extension, null)
+                    val ok = when (sec) {
+                        Section.RECENT -> true
+                        Section.IMAGES -> cat == FileCategory.IMAGES
+                        Section.VIDEOS -> cat == FileCategory.VIDEOS
+                        Section.AUDIO -> cat == FileCategory.AUDIO
+                        Section.DOCS -> cat == FileCategory.DOCUMENTS
+                        Section.ARCHIVES -> cat == FileCategory.ARCHIVES
+                        Section.APK -> cat == FileCategory.APK
+                        Section.DOWNLOADS -> f.absolutePath.contains("/Download", ignoreCase = true)
+                    }
+                    if (ok) out += FsItem(f, false, f.name, f.length(), f.lastModified(), 0)
+                }
+        }
+        out.sortByDescending { it.modified }
+        return if (sec == Section.RECENT || out.size > 500) out.take(500) else out
+    }
+
+    /** Pilih satu item saja (untuk menu ⋮ per item). */
+    fun only(f: File) { selected.value = setOf(f.absolutePath) }
+    fun copyOne(f: File) { only(f); toClip(false) }
+    fun cutOne(f: File) { only(f); toClip(true) }
+    fun deleteOne(f: File) { only(f); requestDelete() }
 
     fun setSort(s: SortBy) { sort.value = s; load() }
     fun toggleAsc() { asc.value = !asc.value; load() }
@@ -86,6 +184,11 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelClip() { clip.value = null }
+
+    private fun reload() {
+        load()
+        section.value?.let { openSection(it) }
+    }
 
     fun paste() {
         val cl = clip.value ?: return
@@ -144,7 +247,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             clip.value = null
             busy.value = null
             message.value = "Selesai: $ok item" + if (errors.isNotEmpty()) ". Gagal/dilewati: " + errors.take(3).joinToString("; ") else ""
-            load()
+            reload()
         }
     }
 
@@ -160,7 +263,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             message.value = if (ok) "Diganti menjadi ${target.name}" else "Gagal: nama sudah ada atau tidak diizinkan"
             if (ok) rescan(listOf(f.absolutePath, target.absolutePath))
             selected.value = emptySet()
-            load()
+            reload()
         }
     }
 
@@ -171,15 +274,25 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             val t = File(dir.value, name.trim())
             val ok = withContext(Dispatchers.IO) { !t.exists() && t.mkdir() }
             message.value = if (ok) "Folder dibuat: ${t.name}" else "Gagal: nama sudah ada atau tidak diizinkan"
-            load()
+            reload()
         }
     }
 
     // ------------------------------------------------------------ info
     fun showInfo(f: File) {
         viewModelScope.launch {
-            val (b, n) = withContext(Dispatchers.IO) { Fs.sizeOf(f) }
-            info.value = FsInfo(f.name, f.absolutePath, f.isDirectory, b, n, f.lastModified())
+            val i = withContext(Dispatchers.IO) {
+                val (b, n) = Fs.sizeOf(f)
+                val dirs = if (f.isDirectory) f.walkTopDown().count { it.isDirectory && it != f } else 0
+                val mime = if (f.isDirectory) "Folder" else
+                    (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "Tidak diketahui")
+                FsInfo(
+                    f.name, f.absolutePath, f.isDirectory, b, n, f.lastModified(),
+                    parent = f.parent ?: "", type = mime, folders = dirs,
+                    canRead = f.canRead(), canWrite = f.canWrite(), hidden = f.name.startsWith(".")
+                )
+            }
+            info.value = i
         }
     }
 
@@ -254,7 +367,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             selected.value = emptySet()
             busy.value = null
             message.value = "Recycle Bin: $trashed | Folder dihapus permanen: $perm | Dilewati: $skipped | Gagal: $failed | Dibebaskan: ${Format.bytes(freed)}"
-            load()
+            reload()
         }
     }
 
