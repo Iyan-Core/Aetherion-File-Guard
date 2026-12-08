@@ -304,6 +304,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------ aktivitas terbaru
+    val recentFiles: StateFlow<List<FileEntity>> =
+        dao.recent(6).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     // ------------------------------------------------------------ statistik
     val storage: StateFlow<StorageStats> =
         combine(dao.categorySizes(), dao.downloadsBytes(), dao.dupStats(), draft) { cats, dl, dup, d ->
