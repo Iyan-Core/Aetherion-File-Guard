@@ -1,6 +1,8 @@
 package com.aetherion.fileguard.explorer
 
+import android.content.Context
 import android.os.Environment
+import android.os.StatFs
 import com.aetherion.fileguard.core.Protection
 import com.aetherion.fileguard.core.ProtectionConfig
 import java.io.File
@@ -15,10 +17,40 @@ data class FsItem(
     val childCount: Int
 )
 
+data class Vol(val name: String, val root: File, val total: Long, val free: Long, val removable: Boolean)
+
 enum class SortBy(val label: String) { NAME("Nama"), SIZE("Ukuran"), DATE("Tanggal") }
 
 object Fs {
     fun root(): File = Environment.getExternalStorageDirectory()
+
+    /** Penyimpanan internal + kartu SD (bila terpasang), beserta kapasitas nyata dari StatFs. */
+    fun volumes(ctx: Context): List<Vol> {
+        val primary = root()
+        val roots = LinkedHashMap<String, File>()
+        roots[primary.absolutePath] = primary
+        try {
+            ctx.getExternalFilesDirs(null).filterNotNull().forEach { f ->
+                val p = f.absolutePath
+                val i = p.indexOf("/Android/data")
+                if (i > 0) {
+                    val r = File(p.substring(0, i))
+                    if (!roots.containsKey(r.absolutePath)) roots[r.absolutePath] = r
+                }
+            }
+        } catch (_: Exception) {
+        }
+        var sd = 0
+        return roots.values.map { r ->
+            val isPrimary = r.absolutePath == primary.absolutePath
+            val st = try { StatFs(r.absolutePath) } catch (e: Exception) { null }
+            val name = if (isPrimary) "Penyimpanan Internal" else {
+                sd++
+                if (sd == 1) "Kartu SD" else "Kartu SD $sd"
+            }
+            Vol(name, r, st?.totalBytes ?: 0L, st?.availableBytes ?: 0L, !isPrimary)
+        }
+    }
 
     /** Daftar isi folder; folder selalu di atas file. */
     fun list(dir: File, showHidden: Boolean, sort: SortBy, asc: Boolean): List<FsItem> {
