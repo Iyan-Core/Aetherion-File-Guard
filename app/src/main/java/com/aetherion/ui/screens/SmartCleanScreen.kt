@@ -98,6 +98,7 @@ private fun DraftTab(vm: AppViewModel) {
     var menu by remember { mutableStateOf(false) }
 
     val zipCount = all.count { it.file.ext.lowercase() in Temp.ARCHIVE_EXT }
+    val dupCount = all.count { it.dup }
     val txtCount = all.count { it.file.ext.lowercase() in Temp.TEXT_EXT }
     val chosen = all.filter { it.file.uri in selected || it.file.uri in approved }
     val approvedRecs = all.filter { it.file.uri in approved }
@@ -113,6 +114,10 @@ private fun DraftTab(vm: AppViewModel) {
                     DropdownMenuItem(
                         text = { Text("Select All Safe") },
                         onClick = { menu = false; vm.selectAllSafe() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Pilih Duplikat Aman ($dupCount)") },
+                        onClick = { menu = false; vm.selectSafeDuplicates() }
                     )
                     DropdownMenuItem(
                         text = { Text("Deselect All") },
@@ -149,6 +154,13 @@ private fun DraftTab(vm: AppViewModel) {
                 RiskFilterChip(r, all.count { it.risk == r }, filter == r) {
                     vm.setDraftFilter(if (filter == r) null else r)
                 }
+            }
+            item {
+                FilterChip(
+                    selected = kind == "DUP",
+                    onClick = { vm.setDraftKind(if (kind == "DUP") null else "DUP") },
+                    label = { Text("Duplikat ($dupCount)", fontSize = 12.sp) }
+                )
             }
             item {
                 FilterChip(
