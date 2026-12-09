@@ -1,5 +1,7 @@
 package com.aetherion.fileguard.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -92,9 +94,9 @@ fun riskColor(r: Risk): Color {
 fun RiskChip(r: Risk) = Pill(r.name, riskColor(r))
 
 @Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Surface(
-        modifier = modifier,
+        modifier = if (onClick != null) modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick) else modifier,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
     ) {
