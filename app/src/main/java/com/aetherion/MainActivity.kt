@@ -66,7 +66,7 @@ private data class Dest(val route: String, val label: String, val icon: ImageVec
 private val DESTS = listOf(
     Dest("home", "Home", Icons.Filled.Home),
     Dest("files", "Files", Icons.Filled.Folder),
-    Dest("clean", "Smart Clean", Icons.Filled.CleaningServices),
+    Dest("clean", "Clean", Icons.Filled.CleaningServices),
     Dest("apps", "Apps", Icons.Filled.Apps),
     Dest("settings", "Settings", Icons.Filled.Settings)
 )
