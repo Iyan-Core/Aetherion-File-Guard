@@ -26,7 +26,8 @@ data class Recommendation(
     val risk: Risk,
     val reason: String,
     val keeper: FileEntity?,
-    val categoryLabel: String
+    val categoryLabel: String,
+    val dup: Boolean = false
 )
 
 object CleanupAdvisor {
@@ -39,13 +40,13 @@ object CleanupAdvisor {
 
         if (dup != null) {
             if (dup.isKeeper) {
-                return rec(f, Risk.PROTECTED, "Salinan utama duplikat (${dup.copies} salinan) - dipertahankan")
+                return rec(f, Risk.PROTECTED, "Salinan utama duplikat (${dup.copies} salinan) - dipertahankan").copy(dup = true)
             }
-            if (keeper == null) return rec(f, Risk.REVIEW, "Duplikat, tetapi file utama tidak ditemukan")
+            if (keeper == null) return rec(f, Risk.REVIEW, "Duplikat, tetapi file utama tidak ditemukan").copy(dup = true)
             return if (f.category == FileCategory.DOCUMENTS.name) {
-                rec(f, Risk.REVIEW, "Duplikat dokumen (SHA-256 identik dengan ${keeper.name})", keeper)
+                rec(f, Risk.REVIEW, "Duplikat dokumen (SHA-256 identik dengan ${keeper.name})", keeper).copy(dup = true)
             } else {
-                rec(f, Risk.SAFE, "Duplikat terverifikasi SHA-256. Salinan utama: ${keeper.name} di ${keeper.location}", keeper)
+                rec(f, Risk.SAFE, "Duplikat terverifikasi SHA-256. Salinan utama: ${keeper.name} di ${keeper.location}", keeper).copy(dup = true)
             }
         }
 
