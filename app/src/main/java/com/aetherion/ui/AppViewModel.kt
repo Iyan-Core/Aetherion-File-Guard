@@ -153,16 +153,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val draftKind = MutableStateFlow<String?>(null)
     val draftSearch = MutableStateFlow("")
 
-    private fun kindMatches(kind: String?, ext: String): Boolean = when (kind) {
-        "ZIP" -> ext.lowercase() in Temp.ARCHIVE_EXT
-        "TXT" -> ext.lowercase() in Temp.TEXT_EXT
+    private fun kindMatches(kind: String?, r: Recommendation): Boolean = when (kind) {
+        "ZIP" -> r.file.ext.lowercase() in Temp.ARCHIVE_EXT
+        "TXT" -> r.file.ext.lowercase() in Temp.TEXT_EXT
+        "DUP" -> r.dup
         else -> true
     }
 
     val visibleDraft: StateFlow<List<Recommendation>> =
         combine(draft, hidden, draftFilter, draftKind, draftSearch) { d, h, f, k, q ->
             d.filter {
-                it.file.uri !in h && (f == null || it.risk == f) && kindMatches(k, it.file.ext) &&
+                it.file.uri !in h && (f == null || it.risk == f) && kindMatches(k, it) &&
                     (q.isBlank() || it.file.name.contains(q.trim(), ignoreCase = true))
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -182,6 +183,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun selectAllSafe() {
         selected.value = selected.value +
             draft.value.filter { it.risk == Risk.SAFE && it.file.uri !in hidden.value }.map { it.file.uri }
+    }
+
+    /** Pilih cerdas: hanya duplikat berstatus SAFE (salinan utama selalu dipertahankan). */
+    fun selectSafeDuplicates() {
+        val ids = draft.value.filter { it.dup && it.risk == Risk.SAFE && it.file.uri !in hidden.value }.map { it.file.uri }
+        selected.value = selected.value + ids
+        message.value = "${ids.size} duplikat aman dipilih. Lanjutkan dengan Approve Selected."
+    }
+
+    /** Dipanggil dari Home: buka Smart Clean dengan filter tertentu. */
+    fun presetDraft(risk: Risk?, kind: String?) {
+        draftFilter.value = risk
+        draftKind.value = kind
+        draftSearch.value = ""
     }
 
     fun deselectAll() { selected.value = emptySet(); approved.value = emptySet() }
