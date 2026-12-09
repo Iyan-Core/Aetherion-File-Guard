@@ -31,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.aetherion.fileguard.core.Format
 import com.aetherion.fileguard.core.Perms
+import com.aetherion.fileguard.data.Risk
 import com.aetherion.fileguard.ui.AppViewModel
 import com.aetherion.fileguard.ui.FileThumb
 import com.aetherion.fileguard.ui.openFile
@@ -152,15 +153,22 @@ fun HomeScreen(vm: AppViewModel, onOpenClean: () -> Unit) {
 
         SoftCard {
             SectionTitle("Rekomendasi pembersihan")
+            val toDup = { vm.presetDraft(null, "DUP"); onOpenClean() }
+            val toSafe = { vm.presetDraft(Risk.SAFE, null); onOpenClean() }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Duplikat terdeteksi", "${st.dupCount} salinan", Modifier.weight(1f))
-                StatTile("Ruang duplikat", Format.bytes(st.dupBytes), Modifier.weight(1f))
+                StatTile("Salinan ekstra (duplikat)", "${st.dupCount} file", Modifier.weight(1f), onClick = toDup)
+                StatTile("Ruang terbuang", Format.bytes(st.dupBytes), Modifier.weight(1f), onClick = toDup)
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Estimasi pembersihan aman", Format.bytes(st.safeBytes), Modifier.weight(1f))
-                StatTile("Item SAFE", "${st.safeCount}", Modifier.weight(1f))
+                StatTile("Estimasi pembersihan aman", Format.bytes(st.safeBytes), Modifier.weight(1f), onClick = toSafe)
+                StatTile("Item SAFE", "${st.safeCount}", Modifier.weight(1f), onClick = toSafe)
             }
-            Button(onClick = onOpenClean, Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Buka Smart Clean") }
+            Text(
+                "Ketuk kotak di atas untuk melihat daftarnya di Smart Clean.",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Button(onClick = { vm.presetDraft(null, null); onOpenClean() }, Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Buka Smart Clean") }
         }
 
         SoftCard {
