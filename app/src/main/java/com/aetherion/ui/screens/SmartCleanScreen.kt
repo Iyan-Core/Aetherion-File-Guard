@@ -211,6 +211,18 @@ private fun DraftTab(vm: AppViewModel) {
                 )
             }
         }
+        if (chosen.isNotEmpty()) {
+            SoftCard(accent = MaterialTheme.colorScheme.error, padding = 8.dp, modifier = Modifier.padding(bottom = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${chosen.size} file dipilih (${Format.bytes(chosen.sumOf { it.file.size })})",
+                        fontSize = 12.sp, modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = vm::deselectAll) { Text("Batal", fontSize = 12.sp) }
+                    Button(onClick = vm::approveAndDelete) { Text("Hapus ${chosen.size} file", fontSize = 13.sp) }
+                }
+            }
+        }
     }
 }
 
@@ -248,8 +260,8 @@ private fun DraftItem(
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             SmallButton("Preview") { openFile(ctx, f) }
             r.keeper?.let { k -> SmallButton("Buka File Utama") { openFile(ctx, k) } }
-            if (r.risk != Risk.PROTECTED) SmallButton("Keep File", onKeep)
-            SmallButton("Remove From Draft", onRemove)
+            if (r.risk != Risk.PROTECTED) SmallButton("Jangan Hapus (Keep)", onKeep)
+            SmallButton("Sembunyikan dari Draf", onRemove)
         }
     }
 }
@@ -257,35 +269,61 @@ private fun DraftItem(
 @Composable
 private fun TrashTab(vm: AppViewModel) {
     val items by vm.trashItems.collectAsState()
-    var confirm by remember { mutableStateOf<TrashEntity?>(null) }
+    var confirmMany by remember { mutableStateOf(false) }
+    var sel by remember { mutableStateOf(setOf<Long>()) }
+    val chosen = items.filter { it.id in sel }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         if (items.isEmpty()) {
             Text("Recycle Bin kosong. File yang dihapus lewat aplikasi ini disimpan di sini sampai Anda memulihkan atau menghapus permanen.", fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = chosen.size == items.size,
+                    onCheckedChange = { on -> sel = if (on) items.map { it.id }.toSet() else emptySet() }
+                )
+                Text("Pilih semua (${items.size})", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            }
+            if (chosen.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.restoreMany(chosen); sel = emptySet() }, modifier = Modifier.weight(1f)) {
+                        Text("Restore (${chosen.size})", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { confirmMany = true }, modifier = Modifier.weight(1f)) {
+                        Text("Hapus Permanen (${chosen.size})", fontSize = 12.sp)
+                    }
+                }
+                Text("Total ${Format.bytes(chosen.sumOf { it.size })}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 12.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
             items(items, key = { it.id }) { t ->
-                SoftCard {
-                    Text(t.originalName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(Format.bytes(t.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    Text("Lokasi asli: ${t.originalLocation}", fontSize = 11.sp)
-                    Text("Diubah (asli): ${Format.time(t.modified)}", fontSize = 11.sp)
-                    Text("Dibuat/ditambahkan (asli): ${Format.time(t.created)}", fontSize = 11.sp)
-                    Text("Dihapus: ${Format.time(t.deletedAt)}", fontSize = 11.sp)
-                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.restore(t) }) { Text("Restore") }
-                        OutlinedButton(onClick = { confirm = t }) { Text("Permanent Delete") }
+                SoftCard(accent = if (t.id in sel) MaterialTheme.colorScheme.primary else null) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Checkbox(
+                            checked = t.id in sel,
+                            onCheckedChange = { on -> sel = if (on) sel + t.id else sel - t.id }
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(t.originalName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(Format.bytes(t.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            Text("Lokasi asli: ${t.originalLocation}", fontSize = 11.sp)
+                            Text("Diubah (asli): ${Format.time(t.modified)}", fontSize = 11.sp)
+                            Text("Dihapus: ${Format.time(t.deletedAt)}", fontSize = 11.sp)
+                        }
                     }
                 }
             }
         }
     }
-    confirm?.let { t ->
+    if (confirmMany) {
         AlertDialog(
-            onDismissRequest = { confirm = null },
+            onDismissRequest = { confirmMany = false },
             title = { Text("Hapus permanen?") },
-            text = { Text("${t.originalName} (${Format.bytes(t.size)}) akan dihapus selamanya dan tidak dapat dipulihkan.") },
-            confirmButton = { TextButton(onClick = { vm.permanentDelete(t); confirm = null }) { Text("Hapus Permanen") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Batal") } }
+            text = { Text("${chosen.size} file (${Format.bytes(chosen.sumOf { it.size })}) akan dihapus selamanya dan tidak dapat dipulihkan.") },
+            confirmButton = {
+                TextButton(onClick = { vm.permanentDeleteMany(chosen); sel = emptySet(); confirmMany = false }) { Text("Hapus Permanen") }
+            },
+            dismissButton = { TextButton(onClick = { confirmMany = false }) { Text("Batal") } }
         )
     }
 }
