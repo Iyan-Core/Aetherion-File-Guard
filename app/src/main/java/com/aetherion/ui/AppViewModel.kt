@@ -252,6 +252,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pendingPlan.value = makePlan(recs)
     }
 
+    /** Satu tombol: setujui semua yang dipilih lalu tampilkan rencana hapus (tetap ada konfirmasi). */
+    fun approveAndDelete() {
+        approveSelectedQuiet()
+        prepareDelete()
+    }
+
+    private fun approveSelectedQuiet() {
+        val ok = draft.value.filter { it.risk != Risk.PROTECTED && it.file.uri in selected.value }.map { it.file.uri }.toSet()
+        approved.value = approved.value + ok
+        selected.value = selected.value - ok
+    }
+
     fun manualDelete(f: FileEntity) {
         viewModelScope.launch {
             val reason = Protection.reason(f, c.settings.current().protection())
@@ -309,6 +321,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             c.deleter.restore(t)
                 .onSuccess { message.value = "${t.originalName} dipulihkan ke: $it"; c.scan.refreshMedia() }
                 .onFailure { message.value = "Gagal memulihkan: ${it.message}" }
+        }
+    }
+
+    fun restoreMany(list: List<TrashEntity>) {
+        viewModelScope.launch {
+            var ok = 0
+            var fail = 0
+            for (t in list) c.deleter.restore(t).onSuccess { ok++ }.onFailure { fail++ }
+            if (ok > 0) c.scan.refreshMedia()
+            message.value = "Dipulihkan: $ok" + if (fail > 0) " | Gagal: $fail" else ""
+        }
+    }
+
+    fun permanentDeleteMany(list: List<TrashEntity>) {
+        viewModelScope.launch {
+            for (t in list) c.deleter.permanentDelete(t)
+            message.value = "${list.size} file dihapus permanen dari Recycle Bin."
         }
     }
 
