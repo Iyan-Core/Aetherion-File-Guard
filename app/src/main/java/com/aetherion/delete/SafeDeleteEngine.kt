@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import com.aetherion.fileguard.core.Perms
 import com.aetherion.fileguard.core.Protection
 import com.aetherion.fileguard.core.ProtectionConfig
 import com.aetherion.fileguard.core.Recommendation
@@ -207,7 +208,7 @@ class SafeDeleteEngine(
         requestConsent: suspend (IntentSender) -> Boolean
     ): Set<String> {
         val gone = mutableSetOf<String>()
-        val (saf, media) = files.partition { it.source == "SAF" }
+        val (saf, media0) = files.partition { it.source == "SAF" }
         for (f in saf) {
             val ok = try {
                 DocumentsContract.deleteDocument(resolver, Uri.parse(f.uri))
@@ -216,6 +217,27 @@ class SafeDeleteEngine(
             }
             if (ok) gone += f.uri
         }
+        // Dengan izin Akses Semua File: hapus langsung dari penyimpanan (internal & kartu SD),
+        // tanpa dialog sistem yang sering menolak file non-media seperti APK/ZIP.
+        val rest = mutableListOf<FileEntity>()
+        for (f in media0) {
+            val path = f.absolutePath
+            var done = false
+            if (path != null && Perms.hasAllFiles()) {
+                val file = File(path)
+                done = try {
+                    file.isFile && file.length() == f.size && file.delete()
+                } catch (e: Exception) {
+                    false
+                }
+                if (done) {
+                    try { MediaScannerConnection.scanFile(ctx, arrayOf(path), null, null) } catch (_: Exception) {}
+                    gone += f.uri
+                }
+            }
+            if (!done) rest += f
+        }
+        val media = rest
         if (media.isNotEmpty()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val uris = media.map { Uri.parse(it.uri) }
@@ -257,6 +279,7 @@ class SafeDeleteEngine(
         if (!src.exists()) return@withContext Result.failure(IllegalStateException("File di Recycle Bin tidak ditemukan"))
         try {
             val where = when {
+                t.source == "FILE" -> restoreFile(t, src)
                 t.source == "SAF" -> restoreSaf(t, src)
                 Build.VERSION.SDK_INT >= 29 -> restoreMediaStore(t, src)
                 else -> restoreLegacy(t, src)
@@ -282,6 +305,24 @@ class SafeDeleteEngine(
             ?: error("Gagal membuat file di lokasi asli (izin folder mungkin dicabut)")
         copyVerified(src, newUri, t.size)
         return t.originalLocation
+    }
+
+    /** File yang dihapus lewat Explorer: dikembalikan ke jalur aslinya (butuh Akses Semua File). */
+    private fun restoreFile(t: TrashEntity, src: File): String {
+        val path = requireNotNull(t.absolutePath) { "Lokasi asli tidak diketahui" }
+        val orig = File(path)
+        val parent = orig.parentFile ?: error("Folder asal tidak valid")
+        if (!parent.isDirectory && !parent.mkdirs()) error("Tidak dapat membuat folder asal")
+        var target = orig
+        if (target.exists()) target = File(parent, "restored_" + orig.name)
+        src.copyTo(target, overwrite = false)
+        if (target.length() != t.size) {
+            target.delete()
+            error("Ukuran hasil pemulihan tidak cocok")
+        }
+        t.modified?.let { target.setLastModified(it) }
+        MediaScannerConnection.scanFile(ctx, arrayOf(target.path), null, null)
+        return parent.path
     }
 
     private fun restoreMediaStore(t: TrashEntity, src: File): String {
